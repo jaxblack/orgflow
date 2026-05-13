@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>OrgFlow — text → org / workflow + checklist</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body>
+    <header class="topbar">
+      <h1>OrgFlow</h1>
+      <div class="controls">
+        <label>
+          示例
+          <select id="exampleSelect">
+            <option value="">— 选择示例 —</option>
+          </select>
+        </label>
+        <label>
+          模式
+          <select id="modeSelect">
+            <option value="auto">自动检测</option>
+            <option value="org">组织 (org)</option>
+            <option value="workflow">工作流 (workflow)</option>
+          </select>
+        </label>
+        <button id="llmBtn" type="button" title="LLM 设置 (key 仅存本地)">🔑 LLM 设置</button>
+      </div>
+    </header>
+
+    <main class="grid">
+      <section class="col input">
+        <h2>输入文本</h2>
+        <textarea id="inputText" spellcheck="false" placeholder="粘贴组织结构或工作流文字描述…"></textarea>
+        <div class="row">
+          <button id="renderBtn" type="button">渲染</button>
+          <button id="llmExpandBtn" type="button" title="可选：让 LLM 帮你结构化">✨ LLM 扩展</button>
+        </div>
+        <div id="errorPanel" class="error" hidden></div>
+      </section>
+
+      <section class="col preview">
+        <h2>图表预览</h2>
+        <div id="diagram" class="diagram"></div>
+      </section>
+
+      <section class="col checklist">
+        <h2>目标 / 步骤检查</h2>
+        <div class="row">
+          <button id="exportChk" type="button">导出 JSON</button>
+          <button id="importChk" type="button">导入 JSON</button>
+          <input id="importFile" type="file" accept="application/json" hidden />
+        </div>
+        <ul id="checklist" class="checklist-list"></ul>
+      </section>
+    </main>
+
+    <dialog id="llmModal" class="modal">
+      <form method="dialog">
+        <h3>LLM 设置</h3>
+        <p class="warn">
+          🔒 你的 API Key 只保存在<strong>当前浏览器的 localStorage</strong>。
+          仓库 <code>.gitignore</code> 屏蔽了 <code>.env</code> / <code>.env.*</code> /
+          <code>*.key</code> / <code>secrets/</code>。代码不会把 key 打到 console，也不会上传到 GitHub。
+        </p>
+        <label>
+          Endpoint (OpenAI-compatible)
+          <input id="llmEndpoint" type="text" placeholder="https://api.openai.com/v1/chat/completions" />
+        </label>
+        <label>
+          Model
+          <input id="llmModel" type="text" placeholder="gpt-4o-mini" />
+        </label>
+        <label>
+          API Key
+          <input id="llmKey" type="password" autocomplete="off" placeholder="sk-…（仅存本地）" />
+        </label>
+        <menu>
+          <button id="llmClear" type="button">清除 Key</button>
+          <button id="llmSave" value="save">保存</button>
+          <button value="cancel">取消</button>
+        </menu>
+      </form>
+    </dialog>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
