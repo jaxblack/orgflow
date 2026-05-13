@@ -11,3 +11,6 @@ dist
 secrets/
 *.local.*
 *.private.*
+
+# tsc -b incremental cache
+*.tsbuildinfo

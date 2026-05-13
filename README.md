@@ -1,5 +1,9 @@
 # OrgFlow — 组织 / 工作流可视化 + 目标检查工具
 
+[![Deploy](https://github.com/jaxblack/orgflow/actions/workflows/pages.yml/badge.svg)](https://github.com/jaxblack/orgflow/actions/workflows/pages.yml)
+[![Live](https://img.shields.io/badge/live-jaxblack.github.io%2Forgflow-blue)](https://jaxblack.github.io/orgflow/)
+
+
 把一段中英文混排的「组织结构」或「工作流」文字描述，一键变成 Mermaid 图 + 可勾选的目标清单。
 **纯静态站点**，零后端，可直接部署到 GitHub Pages。
 
