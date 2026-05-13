@@ -1,7 +1,7 @@
 import { detectMode, parseOrg, parseWorkflow, toMermaidOrg, toMermaidWorkflow, type Mode } from './parser';
 import { renderMermaid } from './render';
 import { buildChecklist, djb2, renderChecklist, exportChecklist, importChecklist } from './checklist';
-import { EXAMPLES } from './examples';
+import { EXAMPLES, CATEGORY_LABELS, type Example, type ExampleCategory } from './examples';
 import { expandWithLLM, getKey, setKey, clearKey, getEndpoint, setEndpoint, getModel, setModel, LLMNotConfiguredError } from './llm';
 
 const $ = <T extends HTMLElement>(sel: string): T => {
@@ -13,6 +13,7 @@ const $ = <T extends HTMLElement>(sel: string): T => {
 const inputText = $<HTMLTextAreaElement>('#inputText');
 const modeSelect = $<HTMLSelectElement>('#modeSelect');
 const exampleSelect = $<HTMLSelectElement>('#exampleSelect');
+const categorySelect = $<HTMLSelectElement>('#categorySelect');
 const renderBtn = $<HTMLButtonElement>('#renderBtn');
 const llmExpandBtn = $<HTMLButtonElement>('#llmExpandBtn');
 const llmBtn = $<HTMLButtonElement>('#llmBtn');
@@ -30,12 +31,61 @@ const llmKey = $<HTMLInputElement>('#llmKey');
 const llmSave = $<HTMLButtonElement>('#llmSave');
 const llmClearBtn = $<HTMLButtonElement>('#llmClear');
 
-// Populate examples dropdown.
-for (const ex of EXAMPLES) {
-  const opt = document.createElement('option');
-  opt.value = ex.id; opt.textContent = ex.name;
-  exampleSelect.appendChild(opt);
+// ─── Examples + category filter ─────────────────────────────────────────
+const CATEGORY_LS_KEY = 'orgflow:examples:lastCategory';
+const ALL_CATEGORIES = '__all__';
+
+function usedCategories(): ExampleCategory[] {
+  const seen = new Set<ExampleCategory>();
+  for (const ex of EXAMPLES) seen.add(ex.category);
+  return [...seen].sort();
 }
+
+function populateCategoryDropdown(): void {
+  // Keep the leading 'All' option that's already in index.html; append the rest.
+  for (const cat of usedCategories()) {
+    const opt = document.createElement('option');
+    opt.value = cat;
+    opt.textContent = CATEGORY_LABELS[cat] ?? cat;
+    categorySelect.appendChild(opt);
+  }
+  const saved = localStorage.getItem(CATEGORY_LS_KEY);
+  if (saved && (saved === ALL_CATEGORIES || usedCategories().includes(saved as ExampleCategory))) {
+    categorySelect.value = saved;
+  }
+}
+
+function filteredExamples(): Example[] {
+  const cat = categorySelect.value;
+  if (!cat || cat === ALL_CATEGORIES) return EXAMPLES;
+  return EXAMPLES.filter(e => e.category === cat);
+}
+
+function populateExampleDropdown(): void {
+  // Preserve the leading placeholder "— 选择示例 —" option (index 0).
+  while (exampleSelect.options.length > 1) exampleSelect.remove(1);
+  for (const ex of filteredExamples()) {
+    const opt = document.createElement('option');
+    opt.value = ex.id;
+    opt.textContent = ex.name;
+    exampleSelect.appendChild(opt);
+  }
+}
+
+populateCategoryDropdown();
+populateExampleDropdown();
+
+categorySelect.addEventListener('change', () => {
+  localStorage.setItem(CATEGORY_LS_KEY, categorySelect.value);
+  const prev = exampleSelect.value;
+  populateExampleDropdown();
+  // Keep current selection if still in filtered list, else reset.
+  if ([...exampleSelect.options].some(o => o.value === prev)) {
+    exampleSelect.value = prev;
+  } else {
+    exampleSelect.value = '';
+  }
+});
 
 function effectiveMode(text: string): Mode {
   const v = modeSelect.value;
