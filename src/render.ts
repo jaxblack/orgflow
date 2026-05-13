@@ -12,12 +12,17 @@ async function getMermaid() {
   return mermaidPromise;
 }
 
+// Last successfully-rendered Mermaid source — used by Copy/Download buttons.
+let lastMermaidCode = '';
+export function getLastMermaidCode(): string { return lastMermaidCode; }
+
 export async function renderMermaid(container: HTMLElement, code: string): Promise<void> {
   try {
     const mermaid = await getMermaid();
     const id = 'g' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
     const { svg } = await mermaid.render(id, code);
     container.innerHTML = svg;
+    lastMermaidCode = code;
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
     container.innerHTML = '';

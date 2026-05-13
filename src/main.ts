@@ -1,5 +1,5 @@
 import { detectMode, parseOrg, parseWorkflow, toMermaidOrg, toMermaidWorkflow, type Mode } from './parser';
-import { renderMermaid } from './render';
+import { renderMermaid, getLastMermaidCode } from './render';
 import { buildChecklist, djb2, renderChecklist, exportChecklist, importChecklist } from './checklist';
 import { EXAMPLES, CATEGORY_LABELS, type Example, type ExampleCategory } from './examples';
 import { expandWithLLM, getKey, setKey, clearKey, getEndpoint, setEndpoint, getModel, setModel, LLMNotConfiguredError } from './llm';
@@ -23,6 +23,11 @@ const checklistEl = $<HTMLUListElement>('#checklist');
 const exportChkBtn = $<HTMLButtonElement>('#exportChk');
 const importChkBtn = $<HTMLButtonElement>('#importChk');
 const importFile = $<HTMLInputElement>('#importFile');
+const copyMermaidBtn = $<HTMLButtonElement>('#copyMermaidBtn');
+const downloadSvgBtn = $<HTMLButtonElement>('#downloadSvgBtn');
+const downloadPngBtn = $<HTMLButtonElement>('#downloadPngBtn');
+const toast = $<HTMLSpanElement>('#toast');
+const splitter = $<HTMLDivElement>('#splitter');
 
 const llmModal = $<HTMLDialogElement>('#llmModal');
 const llmEndpoint = $<HTMLInputElement>('#llmEndpoint');
@@ -195,6 +200,143 @@ importFile.addEventListener('change', async () => {
   if (ok) await rerender(); else showError('checklist import failed: invalid JSON');
   importFile.value = '';
 });
+
+// ----- Diagram export helpers -----
+
+function showToast(msg: string, ms = 1500) {
+  toast.textContent = msg;
+  toast.hidden = false;
+  toast.classList.remove('fade');
+  window.setTimeout(() => {
+    toast.classList.add('fade');
+    window.setTimeout(() => { toast.hidden = true; }, 220);
+  }, ms);
+}
+
+function tsName(ext: string): string {
+  const d = new Date();
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `orgflow-${d.getFullYear()}${pad(d.getMonth()+1)}${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}.${ext}`;
+}
+
+function triggerDownload(url: string, filename: string) {
+  const a = document.createElement('a');
+  a.href = url; a.download = filename; a.click();
+}
+
+function getCurrentSvgString(): string | null {
+  const svg = diagram.querySelector('svg');
+  if (!svg) return null;
+  const cloned = svg.cloneNode(true) as SVGElement;
+  // Ensure required namespaces are explicit so the file works standalone.
+  if (!cloned.getAttribute('xmlns')) cloned.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
+  if (!cloned.getAttribute('xmlns:xlink')) cloned.setAttribute('xmlns:xlink', 'http://www.w3.org/1999/xlink');
+  return new XMLSerializer().serializeToString(cloned);
+}
+
+copyMermaidBtn.addEventListener('click', async () => {
+  const code = getLastMermaidCode();
+  if (!code) { showToast('Nothing to copy yet'); return; }
+  try {
+    await navigator.clipboard.writeText(code);
+    showToast('Copied!');
+  } catch {
+    // Fallback: offer a download instead.
+    const blob = new Blob([code], { type: 'text/plain' });
+    const url = URL.createObjectURL(blob);
+    triggerDownload(url, tsName('mmd'));
+    URL.revokeObjectURL(url);
+    showToast('Clipboard blocked — downloaded .mmd');
+  }
+});
+
+downloadSvgBtn.addEventListener('click', () => {
+  const svgStr = getCurrentSvgString();
+  if (!svgStr) { showToast('No diagram yet'); return; }
+  const blob = new Blob([svgStr], { type: 'image/svg+xml;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  triggerDownload(url, tsName('svg'));
+  URL.revokeObjectURL(url);
+});
+
+downloadPngBtn.addEventListener('click', async () => {
+  const svgStr = getCurrentSvgString();
+  if (!svgStr) { showToast('No diagram yet'); return; }
+  try {
+    // Determine pixel size from the live SVG bbox; fall back to a sane default.
+    const liveSvg = diagram.querySelector('svg') as SVGSVGElement | null;
+    const rect = liveSvg?.getBoundingClientRect();
+    const w = Math.max(1, Math.round((rect?.width || 1024) * 2));
+    const h = Math.max(1, Math.round((rect?.height || 768) * 2));
+    const blob = new Blob([svgStr], { type: 'image/svg+xml;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    await new Promise<void>((resolve, reject) => {
+      img.onload = () => resolve();
+      img.onerror = () => reject(new Error('SVG image load failed'));
+      img.src = url;
+    });
+    const canvas = document.createElement('canvas');
+    canvas.width = w; canvas.height = h;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) throw new Error('canvas 2d context unavailable');
+    ctx.fillStyle = '#0e1116';
+    ctx.fillRect(0, 0, w, h);
+    ctx.drawImage(img, 0, 0, w, h);
+    URL.revokeObjectURL(url);
+    const dataUrl = canvas.toDataURL('image/png');
+    triggerDownload(dataUrl, tsName('png'));
+  } catch (e) {
+    showToast('PNG export failed; SVG works.');
+    console.warn('[png export]', e instanceof Error ? e.message : e);
+  }
+});
+
+// ----- Split-pane resizer (desktop only; CSS hides splitter on mobile) -----
+
+const SPLIT_KEY = 'orgflow:layout:splitX';
+try {
+  const saved = localStorage.getItem(SPLIT_KEY);
+  if (saved) document.documentElement.style.setProperty('--split-x', saved);
+} catch {}
+
+let dragging = false;
+let startX = 0;
+let startGridLeftPx = 0;
+let gridEl: HTMLElement | null = null;
+
+splitter.addEventListener('pointerdown', (ev) => {
+  dragging = true;
+  splitter.classList.add('dragging');
+  splitter.setPointerCapture(ev.pointerId);
+  startX = ev.clientX;
+  gridEl = splitter.parentElement as HTMLElement;
+  const styles = getComputedStyle(gridEl);
+  const cols = styles.gridTemplateColumns.split(' ');
+  startGridLeftPx = parseFloat(cols[0]) || gridEl.getBoundingClientRect().width * 0.3;
+  ev.preventDefault();
+});
+splitter.addEventListener('pointermove', (ev) => {
+  if (!dragging || !gridEl) return;
+  const totalW = gridEl.getBoundingClientRect().width;
+  const next = Math.max(160, Math.min(totalW * 0.7, startGridLeftPx + (ev.clientX - startX)));
+  // Express new left column as fr proportional to remaining preview column.
+  // Simple: set as px so it sticks while dragging.
+  document.documentElement.style.setProperty('--split-x', `${Math.round(next)}px`);
+});
+const endDrag = (ev: PointerEvent) => {
+  if (!dragging) return;
+  dragging = false;
+  splitter.classList.remove('dragging');
+  try { splitter.releasePointerCapture(ev.pointerId); } catch {}
+  try {
+    const v = document.documentElement.style.getPropertyValue('--split-x');
+    if (v) localStorage.setItem(SPLIT_KEY, v.trim());
+  } catch {}
+};
+splitter.addEventListener('pointerup', endDrag);
+splitter.addEventListener('pointercancel', endDrag);
 
 // Auto-load the first workflow example on first visit so the page isn't empty.
 if (!inputText.value) {

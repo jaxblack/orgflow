@@ -35,8 +35,18 @@
       </div>
     </header>
 
+    <!-- Mobile tab radios (CSS-only, no JS) -->
+    <input class="tab-radio" type="radio" name="orgflow-tab" id="tab-input" checked />
+    <input class="tab-radio" type="radio" name="orgflow-tab" id="tab-preview" />
+    <input class="tab-radio" type="radio" name="orgflow-tab" id="tab-checklist" />
+    <nav class="tabs" aria-label="sections">
+      <label for="tab-input">输入</label>
+      <label for="tab-preview">预览</label>
+      <label for="tab-checklist">清单</label>
+    </nav>
+
     <main class="grid">
-      <section class="col input">
+      <section class="col input" data-tab="input">
         <h2>输入文本</h2>
         <textarea id="inputText" spellcheck="false" placeholder="粘贴组织结构或工作流文字描述…"></textarea>
         <div class="row">
@@ -46,12 +56,20 @@
         <div id="errorPanel" class="error" hidden></div>
       </section>
 
-      <section class="col preview">
+      <div id="splitter" class="splitter" role="separator" aria-orientation="vertical" title="拖动调整宽度"></div>
+
+      <section class="col preview" data-tab="preview">
         <h2>图表预览</h2>
+        <div class="row">
+          <button id="copyMermaidBtn" type="button" title="复制 Mermaid 源码">📋 Copy Mermaid</button>
+          <button id="downloadSvgBtn" type="button" title="下载 SVG">⬇️ Download SVG</button>
+          <button id="downloadPngBtn" type="button" title="下载 PNG">🖼 Download PNG</button>
+          <span id="toast" class="toast" hidden></span>
+        </div>
         <div id="diagram" class="diagram"></div>
       </section>
 
-      <section class="col checklist">
+      <section class="col checklist" data-tab="checklist">
         <h2>目标 / 步骤检查</h2>
         <div class="row">
           <button id="exportChk" type="button">导出 JSON</button>

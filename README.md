@@ -92,3 +92,9 @@ src/
 ## License
 
 MIT
+
+## Screenshot
+
+![OrgFlow screenshot](docs/screenshot.png)
+
+*(Add `docs/screenshot.png` after the first GH Pages deploy.)*
